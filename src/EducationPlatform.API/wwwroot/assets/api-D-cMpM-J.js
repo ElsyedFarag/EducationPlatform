@@ -1,0 +1,1 @@
+import{a}from"./index-CUoFpyl_.js";import{d as p}from"./download-B5qUq2nj.js";const i=()=>a("/api/reports/dashboard");function m(s,o){const t=new URLSearchParams;o?.from&&t.set("from",o.from),o?.to&&t.set("to",o.to);const r=t.toString();return p(`/api/reports/${s}.csv${r?`?${r}`:""}`,`${s}.csv`)}export{m as e,i as g};

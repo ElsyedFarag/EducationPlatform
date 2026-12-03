@@ -1,0 +1,1 @@
+function n(e=new Date){const t=Number(new Intl.DateTimeFormat("en-US",{hour:"numeric",hour12:!1,timeZone:"Asia/Riyadh"}).format(e))%24;return t<5?"مساء النور":t<12?"صباح الخير":t<17?"طاب يومك":"مساء الخير"}function a(e=new Date){return e.toLocaleDateString("ar-SA-u-ca-gregory",{weekday:"long",day:"numeric",month:"long",timeZone:"Asia/Riyadh"})}export{n as g,a as t};

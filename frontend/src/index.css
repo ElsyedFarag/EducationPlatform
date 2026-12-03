@@ -1,0 +1,158 @@
+@import "tailwindcss";
+
+/*
+  Light, calm and rounded. The app is written with the "indigo" and "slate" scales, so redefining
+  them here re-themes every screen at once.  indigo -> soft cobalt blue, slate -> cool neutrals,
+  pencil -> the one warm accent (used sparingly, for things that need attention).
+*/
+@theme {
+  --font-sans: "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+
+  --color-indigo-50: #f0f5ff;
+  --color-indigo-100: #e0ebff;
+  --color-indigo-200: #c2d6ff;
+  --color-indigo-300: #94b6fb;
+  --color-indigo-400: #6190f2;
+  --color-indigo-500: #4574e6;
+  --color-indigo-600: #3a62d0;
+  --color-indigo-700: #2f4fb0;
+  --color-indigo-800: #263f8c;
+  --color-indigo-900: #1e316c;
+  --color-indigo-950: #131f45;
+
+  --color-slate-50: #f8fafc;
+  --color-slate-100: #f1f5f9;
+  --color-slate-200: #e4e9f0;
+  --color-slate-300: #cbd5e1;
+  --color-slate-400: #94a3b8;
+  --color-slate-500: #64748b;
+  --color-slate-600: #475569;
+  --color-slate-700: #334155;
+  --color-slate-800: #1e293b;
+  --color-slate-900: #0f172a;
+  --color-slate-950: #020617;
+
+  --color-pencil: #f5b83d;
+  --color-pencil-soft: #fff6df;
+
+  --radius-lg: 0.625rem;
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.25rem;
+
+  --shadow-sm: 0 1px 2px rgb(15 23 42 / 0.04), 0 4px 14px rgb(15 23 42 / 0.05);
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  /* A faint pool of lamp light in the top corner: the only decoration on the page background. */
+  background:
+    radial-gradient(48rem 20rem at 100% -6rem, rgb(245 184 61 / 0.09), transparent 70%),
+    var(--color-slate-50);
+  background-attachment: fixed;
+  color: var(--color-slate-700);
+  -webkit-font-smoothing: antialiased;
+  font-variant-numeric: tabular-nums; /* amounts and dates line up in tables */
+  line-height: 1.7;                   /* Arabic needs more air than Latin */
+}
+
+::selection { background: var(--color-indigo-200); color: var(--color-indigo-950); }
+
+/* Slim scrollbars for sidebars, tables and dialogs. */
+* { scrollbar-width: thin; scrollbar-color: var(--color-slate-300) transparent; }
+
+/* Placeholder blocks while data loads: calmer than a spinner and keeps the layout from jumping. */
+@keyframes shimmer { to { background-position: -200% 0; } }
+.skeleton {
+  border-radius: var(--radius-lg);
+  background: linear-gradient(90deg, var(--color-slate-100) 25%, var(--color-slate-200) 37%, var(--color-slate-100) 63%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease infinite;
+}
+
+/* Soft dotted texture for hero areas. */
+.dots {
+  background-image: radial-gradient(var(--color-indigo-200) 1.2px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+
+@layer base {
+  h1, h2, h3 {
+    color: var(--color-slate-900);
+    letter-spacing: 0;
+  }
+}
+
+/* One consistent, quick easing on everything interactive. */
+@layer base {
+  a, button, input, select, textarea, summary {
+    transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+  }
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-indigo-400);
+  outline-offset: 2px;
+}
+
+@keyframes soft-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.soft-in { animation: soft-in 0.35s ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+
+/* ---------- shared surfaces ---------- */
+.card {
+  background: #fff;
+  border: 1px solid var(--color-slate-200);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+}
+a.card, button.card { transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease; }
+a.card:hover, button.card:hover {
+  transform: translateY(-2px);
+  border-color: var(--color-indigo-200);
+  box-shadow: 0 2px 4px rgb(15 23 42 / 0.04), 0 12px 28px rgb(47 79 176 / 0.10);
+}
+
+/* Dialogs rise in; the backdrop fades. */
+@keyframes pop-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.pop-in { animation: pop-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.fade-in { animation: fade-in 0.2s ease both; }
+
+/* Progress bars fill from empty on first paint. */
+@keyframes bar-grow { from { transform: scaleX(0); } }
+.bar-grow { transform-origin: right; animation: bar-grow 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+[dir="ltr"] .bar-grow { transform-origin: left; }
+
+/* The brand's lamp: a slow, barely-there glow. */
+@keyframes lamp {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(245 184 61 / 0); }
+  50% { box-shadow: 0 0 14px 3px rgb(245 184 61 / 0.55); }
+}
+.lamp { animation: lamp 4.5s ease-in-out infinite; }
+
+/* Dashboard tiles arrive one after another, once. */
+.stagger > * { animation: soft-in 0.4s ease both; animation-delay: calc(var(--i, 0) * 45ms); }
+
+/* Hand-drawn underline under page titles. */
+.scribble { display: block; width: 4.5rem; height: 0.55rem; margin-top: 0.15rem; color: var(--color-pencil); }
+
+@keyframes sheet-up {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: none; }
+}
+.install-sheet { animation: sheet-up 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) both; }

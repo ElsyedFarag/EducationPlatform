@@ -1,0 +1,33 @@
+@host = https://localhost:7144
+
+### 1) student registers (Pending)
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{ "fullName": "أحمد محمد", "email": "student@test.com", "phoneNumber": "0500000000", "password": "Test@12345" }
+
+### 2) student login -> 403 AccountPending
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "student@test.com", "password": "Test@12345" }
+
+### 3) teacher login (copy accessToken)
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "TEACHER_EMAIL", "password": "TEACHER_PASSWORD" }
+
+### 4) pending requests
+GET {{host}}/api/registrations?status=Pending
+Authorization: Bearer PASTE_TEACHER_TOKEN
+
+### 5) approve (userId from step 4)
+POST {{host}}/api/registrations/USER_ID/approve
+Authorization: Bearer PASTE_TEACHER_TOKEN
+
+### 6) student login again -> 200 + tokens
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "student@test.com", "password": "Test@12345" }

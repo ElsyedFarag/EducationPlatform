@@ -1,0 +1,1 @@
+const n={Online:"أونلاين",InPerson:"حضوري",Hybrid:"مدمج"},s=["Saturday","Sunday","Monday","Tuesday","Wednesday","Thursday","Friday"],d={Saturday:"السبت",Sunday:"الأحد",Monday:"الاثنين",Tuesday:"الثلاثاء",Wednesday:"الأربعاء",Thursday:"الخميس",Friday:"الجمعة"},y=a=>`${d[a.day]} ${a.startTime.slice(0,5)} (${a.durationMinutes} د)`;export{s as D,n as M,d as a,y as f};

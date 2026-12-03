@@ -1,0 +1,1 @@
+function t(e){return new Date(e).toLocaleString("ar-SA-u-ca-gregory",{timeZone:"Asia/Riyadh",dateStyle:"medium",timeStyle:"short"})}function a(e){return new Date(e+"T00:00:00Z").toLocaleDateString("ar-SA-u-ca-gregory",{timeZone:"UTC",dateStyle:"medium"})}export{a,t as f};

@@ -1,0 +1,18 @@
+# Build context: the "src" folder's parent (repo root). See docker-compose.yml.
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /repo
+COPY EducationPlatform.sln ./
+COPY src/ src/
+RUN dotnet publish src/EducationPlatform.API/EducationPlatform.API.csproj -c Release -o /app /p:UseAppHost=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+COPY --from=build /app .
+# Receipts and submissions live here: mount it as a volume so they survive container re-creation.
+RUN mkdir -p /data/uploads && chown -R $APP_UID /data
+ENV ASPNETCORE_URLS=http://+:8080 \
+    ASPNETCORE_FORWARDEDHEADERS_ENABLED=true \
+    Storage__Root=/data/uploads
+USER $APP_UID
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "EducationPlatform.API.dll"]

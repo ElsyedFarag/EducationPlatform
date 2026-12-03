@@ -1,0 +1,56 @@
+# docker compose --env-file .env up -d --build
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    volumes:
+      - dbdata:/var/opt/mssql
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    depends_on: [db]
+    environment:
+      ConnectionStrings__Default: "Server=db;Database=EducationPlatform;User Id=sa;Password=${DB_PASSWORD};TrustServerCertificate=True"
+      Jwt__Key: ${JWT_KEY:?set JWT_KEY in .env (32+ random chars)}
+      Database__MigrateOnStartup: "true"
+      App__BaseUrl: ${PUBLIC_URL:?set PUBLIC_URL in .env (e.g. https://nibras.example.com)}
+      Captcha__SiteKey: ${CAPTCHA_SITE_KEY:-}
+      Captcha__SecretKey: ${CAPTCHA_SECRET_KEY:-}
+      Email__Host: ${SMTP_HOST:-}
+      Email__Port: ${SMTP_PORT:-587}
+      Email__EnableSsl: ${SMTP_SSL:-true}
+      Email__User: ${SMTP_USER:-}
+      Email__Password: ${SMTP_PASSWORD:-}
+      Email__FromAddress: ${SMTP_FROM:-}
+      SeedTeacher__Email: ${TEACHER_EMAIL:?set TEACHER_EMAIL in .env}
+      SeedTeacher__Password: ${TEACHER_PASSWORD:?set TEACHER_PASSWORD in .env}
+    volumes:
+      - uploads:/data/uploads
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        VITE_TEACHER_NAME: ${SITE_TEACHER_NAME:-}
+        VITE_SUBJECT: ${SITE_SUBJECT:-}
+        VITE_STAGES: ${SITE_STAGES:-}
+        VITE_BIO: ${SITE_BIO:-}
+        VITE_STATS: ${SITE_STATS:-}
+        VITE_PHOTO_URL: ${SITE_PHOTO_URL:-}
+        VITE_WHATSAPP: ${SITE_WHATSAPP:-}
+        VITE_CONTACT_EMAIL: ${SITE_CONTACT_EMAIL:-}
+        VITE_PUBLIC_URL: ${PUBLIC_URL:-}
+    depends_on: [api]
+    ports:
+      - "8080:80"   # put a TLS reverse proxy (Caddy / nginx / Cloudflare) in front of this
+    restart: unless-stopped
+
+volumes:
+  dbdata:
+  uploads:

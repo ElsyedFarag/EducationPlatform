@@ -1,0 +1,1 @@
+import{j as t,A as r,B as i}from"./index-CUoFpyl_.js";function o({pending:s,error:e,onCancel:n}){return t.jsxs(t.Fragment,{children:[e&&t.jsx(r,{children:e}),t.jsxs("div",{className:"flex justify-end gap-2 pt-2",children:[t.jsx(i,{type:"button",variant:"ghost",onClick:n,children:"إلغاء"}),t.jsx(i,{type:"submit",disabled:s,children:s?"جارٍ الحفظ...":"حفظ"})]})]})}export{o as F};

@@ -1,0 +1,14 @@
+.vs/
+bin/
+obj/
+*.user
+
+App_Data/
+.env
+node_modules/
+dist/
+*.log
+.vscode/
+.idea/
+appsettings.Local.json
+secrets.json
