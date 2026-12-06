@@ -44,6 +44,8 @@ public class QuestionBankService : IQuestionBankService
         _db.Set<BankOption>().RemoveRange(q.Options);
         q.Options = new List<BankOption>();
         Apply(q, req);
+        // New options already carry an Id (BaseEntity): without this EF would UPDATE rows that do not exist.
+        _db.Set<BankOption>().AddRange(q.Options);
         _db.AuditLogs.Add(Audit(actorId, "Bank.Update", id, q.Text));
         await _db.SaveChangesAsync(ct);
         return ServiceResult<BankQuestionDto>.Ok((await LoadAsync(id, ct))!);

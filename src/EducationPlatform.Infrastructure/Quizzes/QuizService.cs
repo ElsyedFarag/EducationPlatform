@@ -242,6 +242,9 @@ public class QuizService : IQuizService
         _db.Set<QuizOption>().RemoveRange(question.Options);
         question.Options = new List<QuizOption>();
         ApplyQuestion(question, req);
+        // The new options already carry an Id (BaseEntity), so EF would take them for existing rows and UPDATE
+        // them when found through the tracked question; mark them as inserts explicitly.
+        _db.Set<QuizOption>().AddRange(question.Options);
         _db.AuditLogs.Add(Audit(actorId, "Quiz.UpdateQuestion", question.QuizId, question.Text));
         await _db.SaveChangesAsync(ct);
         return ServiceResult<QuizDetailDto>.Ok((await LoadAsync(question.QuizId, ct))!);
