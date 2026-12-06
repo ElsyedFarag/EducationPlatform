@@ -12,3 +12,6 @@ dist/
 .idea/
 appsettings.Local.json
 secrets.json
+
+# Build output of deploy/publish-monsterasp.ps1 (contains appsettings.Production.json with secrets)
+deploy/publish/
