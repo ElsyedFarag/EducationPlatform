@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Alert, Button, Spinner, EmptyState, PageTitle } from "@/components/ui";
 import { ActiveBadge, DataTable } from "@/components/DataTable";
@@ -13,7 +13,14 @@ import { QuizForm } from "./QuizForm";
 export function QuizzesPage() {
   const [groupId, setGroupId] = useState("");
   const [courseId, setCourseId] = useState("");
-  const [creating, setCreating] = useState(false);
+  // "?liveClassId=..." (from a class page) opens the form for a quiz after that class.
+  const [params, setParams] = useSearchParams();
+  const fromClass = params.get("liveClassId") ?? undefined;
+  const [creating, setCreating] = useState(!!fromClass);
+  const closeForm = () => {
+    setCreating(false);
+    if (fromClass) setParams({}, { replace: true });
+  };
 
   const groups = useQuery({ queryKey: ["groups", "", "", "", ""], queryFn: () => listGroups({}) });
   const courses = useQuery({ queryKey: ["courses", "all"], queryFn: () => listCourses({}) });
@@ -60,12 +67,20 @@ export function QuizzesPage() {
           {items.data.map((q) => (
             <tr key={q.id}>
               <td className="px-4 py-3 font-semibold">{q.title}</td>
-              <td className="px-4 py-3">{q.groupName ?? q.courseTitle ?? "—"}</td>
+              <td className="px-4 py-3">
+                {q.targetLabel}
+                {q.liveClassLabel && <div className="text-xs text-slate-500">بعد حصة: {q.liveClassLabel}</div>}
+              </td>
               <td className="px-4 py-3">{q.questionsCount}</td>
               <td className="px-4 py-3">{fmtPts(q.totalPoints)}</td>
               <td className="px-4 py-3">{q.maxAttempts}</td>
               <td className="px-4 py-3" dir="ltr">
                 {q.attemptedCount} / {q.totalStudents}
+                {q.pendingReviewCount > 0 && (
+                  <div className="text-xs font-semibold text-amber-700" dir="rtl">
+                    {q.pendingReviewCount} بانتظار التصحيح
+                  </div>
+                )}
               </td>
               <td className="px-4 py-3">
                 <ActiveBadge active={q.isPublished} on="منشور" off="مسودة" />
@@ -80,7 +95,9 @@ export function QuizzesPage() {
         </DataTable>
       )}
 
-      {creating && <QuizForm groups={groups.data ?? []} courses={courses.data ?? []} onClose={() => setCreating(false)} />}
+      {creating && (
+        <QuizForm groups={groups.data ?? []} courses={courses.data ?? []} initialLiveClassId={fromClass} onClose={closeForm} />
+      )}
     </div>
   );
 }

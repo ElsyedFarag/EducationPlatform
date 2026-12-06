@@ -1,6 +1,6 @@
 import { api } from "@/services/http";
 
-export type QuestionType = "MultipleChoice" | "TrueFalse";
+export type QuestionType = "MultipleChoice" | "TrueFalse" | "Essay";
 export type QuizStudentState = "Upcoming" | "Open" | "InProgress" | "Done" | "Closed";
 
 // ---------------- teacher ----------------
@@ -11,6 +11,10 @@ export type QuizListItem = {
   groupName: string | null;
   courseId: string | null;
   courseTitle: string | null;
+  /** Group name, course title, or "طلاب محددون (n)". */
+  targetLabel: string;
+  liveClassId: string | null;
+  liveClassLabel: string | null;
   opensAt: string | null;
   closesAt: string | null;
   timeLimitMinutes: number | null;
@@ -20,11 +24,20 @@ export type QuizListItem = {
   totalPoints: number;
   totalStudents: number;
   attemptedCount: number;
+  pendingReviewCount: number;
 };
 
 export type QuizOption = { id: string; text: string; isCorrect: boolean };
 export type QuizQuestion = { id: string; text: string; type: QuestionType; points: number; sortOrder: number; options: QuizOption[] };
-export type QuizStudentRow = { studentId: string; studentName: string; attemptsCount: number; bestScore: number | null; lastSubmittedAt: string | null };
+export type QuizStudentRow = {
+  studentId: string;
+  studentName: string;
+  attemptsCount: number;
+  bestScore: number | null;
+  lastSubmittedAt: string | null;
+  pendingReviewCount: number;
+};
+export type QuizTargetStudent = { id: string; fullName: string };
 
 export type QuizDetail = {
   id: string;
@@ -34,6 +47,10 @@ export type QuizDetail = {
   groupName: string | null;
   courseId: string | null;
   courseTitle: string | null;
+  /** Group name, course title, or "طلاب محددون (n)". */
+  targetLabel: string;
+  liveClassId: string | null;
+  liveClassLabel: string | null;
   opensAt: string | null;
   closesAt: string | null;
   timeLimitMinutes: number | null;
@@ -44,6 +61,8 @@ export type QuizDetail = {
   hasAttempts: boolean;
   questions: QuizQuestion[];
   students: QuizStudentRow[];
+  /** Only for a quiz aimed at hand-picked students. */
+  targetStudents: QuizTargetStudent[];
 };
 
 export type QuizInput = {
@@ -51,6 +70,9 @@ export type QuizInput = {
   description?: string;
   groupId?: string;
   courseId?: string;
+  /** Hand-picked students (no group / course). */
+  studentIds?: string[];
+  liveClassId?: string;
   opensAt?: string; // UTC ISO
   closesAt?: string;
   timeLimitMinutes?: number;
@@ -70,9 +92,14 @@ export type ReviewItem = {
   questionId: string;
   text: string;
   points: number;
-  earned: number;
+  type: QuestionType;
+  /** null = essay answer not graded yet. */
+  earned: number | null;
   selectedOptionId: string | null;
   options: QuizOption[];
+  /** Essay questions only. */
+  textAnswer: string | null;
+  feedback: string | null;
 };
 
 export type AttemptResult = {
@@ -83,6 +110,7 @@ export type AttemptResult = {
   score: number | null;
   maxScore: number;
   timedOut: boolean;
+  pendingReview: boolean;
   items: ReviewItem[] | null;
 };
 
@@ -109,6 +137,9 @@ export const deleteQuestion = (questionId: string) => api<QuizDetail>(`/api/quiz
 
 export const getStudentAttempts = (quizId: string, studentId: string) =>
   api<AttemptResult[]>(`/api/quizzes/${quizId}/students/${studentId}/attempts`);
+export type EssayGrade = { questionId: string; points: number; feedback?: string };
+export const gradeAttempt = (attemptId: string, grades: EssayGrade[]) =>
+  api<AttemptResult>(`/api/quizzes/attempts/${attemptId}/grade`, { method: "POST", body: { grades } });
 
 // ---------------- student (also shown read-only to parents) ----------------
 export type StudentQuizListItem = {
@@ -123,6 +154,7 @@ export type StudentQuizListItem = {
   bestScore: number | null;
   maxScore: number;
   state: QuizStudentState;
+  pendingReview: boolean;
 };
 
 export type AttemptSummary = {
@@ -132,6 +164,7 @@ export type AttemptSummary = {
   score: number | null;
   maxScore: number;
   timedOut: boolean;
+  pendingReview: boolean;
 };
 
 export type StudentQuiz = {
@@ -161,7 +194,8 @@ export type TakeQuiz = {
 export const listMyQuizzes = () => api<StudentQuizListItem[]>("/api/student/quizzes");
 export const getMyQuiz = (id: string) => api<StudentQuiz>(`/api/student/quizzes/${id}`);
 export const startQuiz = (id: string) => api<TakeQuiz>(`/api/student/quizzes/${id}/start`, { method: "POST" });
-export const submitQuiz = (attemptId: string, answers: { questionId: string; optionId: string | null }[]) =>
+export type SubmitAnswer = { questionId: string; optionId: string | null; text?: string };
+export const submitQuiz = (attemptId: string, answers: SubmitAnswer[]) =>
   api<AttemptResult>(`/api/student/quiz-attempts/${attemptId}/submit`, { method: "POST", body: { answers } });
 export const getAttemptResult = (attemptId: string) => api<AttemptResult>(`/api/student/quiz-attempts/${attemptId}/result`);
 

@@ -38,6 +38,9 @@ export function StudentQuizzesList({
               </div>
             </div>
             <div className="flex items-center gap-3">
+              {q.pendingReview && (
+                <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">بانتظار التصحيح</span>
+              )}
               {q.bestScore !== null && (
                 <span className="text-sm font-bold text-indigo-700" dir="ltr">
                   {fmtPts(q.bestScore)} / {fmtPts(q.maxScore)}

@@ -99,7 +99,20 @@ export function QuizDetailPage() {
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="text-xl font-bold">{z.title}</h2>
-            <p className="text-sm text-slate-500">{z.groupName ?? z.courseTitle}</p>
+            <p className="text-sm text-slate-500">
+              {z.targetLabel}
+              {z.liveClassLabel && (
+                <>
+                  {" · بعد حصة: "}
+                  <Link to={`/admin/live-classes/${z.liveClassId}`} className="text-indigo-600 hover:underline">
+                    {z.liveClassLabel}
+                  </Link>
+                </>
+              )}
+            </p>
+            {z.targetStudents.length > 0 && (
+              <p className="mt-1 text-xs text-slate-500">الطلاب: {z.targetStudents.map((s) => s.fullName).join("، ")}</p>
+            )}
           </div>
           <ActiveBadge active={z.isPublished} on="منشور" off="مسودة" />
         </div>
@@ -180,8 +193,14 @@ export function QuizDetailPage() {
                   <div className="font-semibold">
                     {i + 1}. {qq.text}
                   </div>
-                  <span className="text-xs text-slate-500">{fmtPts(qq.points)} درجة</span>
+                  <span className="text-xs text-slate-500">
+                    {qq.type === "Essay" && "مقالي · "}
+                    {fmtPts(qq.points)} درجة
+                  </span>
                 </div>
+                {qq.type === "Essay" ? (
+                  <p className="rounded-md bg-amber-50 px-3 py-1.5 text-sm text-amber-900">سؤال مقالي: يكتب الطالب إجابته وتصحّحها أنت.</p>
+                ) : (
                 <ul className="space-y-1 text-sm">
                   {qq.options.map((o) => (
                     <li
@@ -193,6 +212,7 @@ export function QuizDetailPage() {
                     </li>
                   ))}
                 </ul>
+                )}
                 <div className="flex flex-wrap gap-3 text-sm">
                   <button
                     className="font-semibold text-slate-600 hover:underline"
@@ -238,12 +258,17 @@ export function QuizDetailPage() {
                 <td className="px-4 py-3">{s.attemptsCount}</td>
                 <td className="px-4 py-3" dir="ltr">
                   {s.bestScore === null ? "—" : `${fmtPts(s.bestScore)} / ${fmtPts(z.totalPoints)}`}
+                  {s.pendingReviewCount > 0 && (
+                    <span className="ms-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800" dir="rtl">
+                      بانتظار التصحيح
+                    </span>
+                  )}
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-xs">{s.lastSubmittedAt ? formatClassTime(s.lastSubmittedAt) : "—"}</td>
                 <td className="px-4 py-3">
                   {s.attemptsCount > 0 && (
                     <button onClick={() => setViewing({ id: s.studentId, name: s.studentName })} className="font-semibold text-indigo-600 hover:underline">
-                      عرض الإجابات
+                      {s.pendingReviewCount > 0 ? "تصحيح الإجابات" : "عرض الإجابات"}
                     </button>
                   )}
                 </td>

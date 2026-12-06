@@ -75,9 +75,13 @@ export function StudentQuizPage() {
                   {a.timedOut && <span className="font-semibold text-red-600"> · انتهى الوقت</span>}
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="font-bold" dir="ltr">
-                    {a.score === null ? "—" : fmtPts(a.score)} / {fmtPts(a.maxScore)}
-                  </span>
+                  {a.pendingReview ? (
+                    <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-800">بانتظار التصحيح</span>
+                  ) : (
+                    <span className="font-bold" dir="ltr">
+                      {a.score === null ? "—" : fmtPts(a.score)} / {fmtPts(a.maxScore)}
+                    </span>
+                  )}
                   <Link to={`/student/quiz-attempts/${a.attemptId}`} className="font-semibold text-indigo-600 hover:underline">
                     التفاصيل
                   </Link>

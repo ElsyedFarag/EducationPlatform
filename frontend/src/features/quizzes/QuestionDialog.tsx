@@ -27,13 +27,14 @@ export function QuestionDialog({ quizId = "", question, onClose, bank }: Props) 
   const [type, setType] = useState<QuestionType>(question?.type ?? "MultipleChoice");
   const [points, setPoints] = useState(String(question?.points ?? 1));
   const [options, setOptions] = useState<string[]>(
-    question ? question.options.map((o) => o.text) : ["", "", "", ""],
+    question && question.options.length > 0 ? question.options.map((o) => o.text) : ["", "", "", ""],
   );
   const [subjectId, setSubjectId] = useState(question?.subjectId ?? "");
   const [correct, setCorrect] = useState(question ? Math.max(0, question.options.findIndex((o) => o.isCorrect)) : 0);
 
   const changeType = (t: QuestionType) => {
     setType(t);
+    if (t === "Essay") return; // the options stay (hidden) in case the teacher switches back
     if (t === "TrueFalse") {
       setOptions(TF_OPTIONS);
       setCorrect(0);
@@ -49,7 +50,7 @@ export function QuestionDialog({ quizId = "", question, onClose, bank }: Props) 
         text: text.trim(),
         type,
         points: Number(points),
-        options: options.map((t, i) => ({ text: t.trim(), isCorrect: i === correct })),
+        options: type === "Essay" ? [] : options.map((t, i) => ({ text: t.trim(), isCorrect: i === correct })),
       };
       if (bank) return bank.onSubmit({ ...body, subjectId: subjectId || undefined });
       return question ? updateQuestion(question.id, body) : addQuestion(quizId, body);
@@ -64,7 +65,7 @@ export function QuestionDialog({ quizId = "", question, onClose, bank }: Props) 
   });
 
   const pointsNum = Number(points);
-  const valid = text.trim() !== "" && pointsNum >= 0.5 && pointsNum <= 100 && options.every((o) => o.trim() !== "");
+  const valid = text.trim() !== "" && pointsNum >= 0.5 && pointsNum <= 100 && (type === "Essay" || options.every((o) => o.trim() !== ""));
 
   return (
     <Modal title={bank ? (question ? "تعديل سؤال في البنك" : "سؤال جديد في البنك") : question ? "تعديل السؤال" : "إضافة سؤال"} onClose={onClose} wide>
@@ -103,10 +104,16 @@ export function QuestionDialog({ quizId = "", question, onClose, bank }: Props) 
           <SelectField label="نوع السؤال" value={type} onChange={(e) => changeType(e.target.value as QuestionType)}>
             <option value="MultipleChoice">اختيار من متعدد</option>
             <option value="TrueFalse">صح / خطأ</option>
+            <option value="Essay">مقالي (يصحّحه المدرس)</option>
           </SelectField>
           <Field label="الدرجة" type="number" step="0.5" min="0.5" dir="ltr" value={points} onChange={(e) => setPoints(e.target.value)} />
         </div>
 
+        {type === "Essay" ? (
+          <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            يكتب الطالب إجابته نصاً، وتصحّحها أنت من «نتائج الطلاب». لا تظهر الدرجة النهائية للطالب حتى تنتهي من التصحيح.
+          </p>
+        ) : (
         <div className="space-y-2">
           <div className="text-sm font-semibold text-slate-700">الاختيارات (حدّد الإجابة الصحيحة)</div>
           {options.map((o, i) => (
@@ -150,6 +157,7 @@ export function QuestionDialog({ quizId = "", question, onClose, bank }: Props) 
             </Button>
           )}
         </div>
+        )}
 
         {error && <Alert>{error}</Alert>}
         <div className="flex justify-end gap-2">

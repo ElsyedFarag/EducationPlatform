@@ -52,6 +52,25 @@ export function TakeQuizPage() {
 
 function Attempt({ data, onDone }: { data: TakeQuiz; onDone: (attemptId: string) => void }) {
   const [answers, setAnswers] = useState<Record<string, string | null>>({});
+  // Essay drafts survive a page refresh (kept on this device only, cleared after submitting).
+  const draftKey = `quiz-essays:${data.attemptId}`;
+  const [texts, setTexts] = useState<Record<string, string>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(draftKey) ?? "{}") as Record<string, string>;
+    } catch {
+      return {};
+    }
+  });
+  const setText = (qid: string, v: string) =>
+    setTexts((prev) => {
+      const next = { ...prev, [qid]: v };
+      try {
+        localStorage.setItem(draftKey, JSON.stringify(next));
+      } catch {
+        /* storage full or disabled: the answer is still in memory */
+      }
+      return next;
+    });
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const sent = useRef(false);
@@ -59,8 +78,22 @@ function Attempt({ data, onDone }: { data: TakeQuiz; onDone: (attemptId: string)
 
   const send = useMutation({
     mutationFn: () =>
-      submitQuiz(data.attemptId, data.questions.map((q) => ({ questionId: q.id, optionId: answers[q.id] ?? null }))),
-    onSuccess: () => onDone(data.attemptId),
+      submitQuiz(
+        data.attemptId,
+        data.questions.map((q) =>
+          q.type === "Essay"
+            ? { questionId: q.id, optionId: null, text: (texts[q.id] ?? "").trim() || undefined }
+            : { questionId: q.id, optionId: answers[q.id] ?? null },
+        ),
+      ),
+    onSuccess: () => {
+      try {
+        localStorage.removeItem(draftKey);
+      } catch {
+        /* ignore */
+      }
+      onDone(data.attemptId);
+    },
     onError: (e) => {
       sent.current = false;
       setError(errorMessage(e));
@@ -85,7 +118,7 @@ function Attempt({ data, onDone }: { data: TakeQuiz; onDone: (attemptId: string)
   }, [now, deadline, submit]);
 
   const remaining = deadline === null ? null : deadline - now;
-  const answered = data.questions.filter((q) => answers[q.id]).length;
+  const answered = data.questions.filter((q) => (q.type === "Essay" ? (texts[q.id] ?? "").trim() !== "" : answers[q.id])).length;
 
   return (
     <div className="space-y-5">
@@ -112,6 +145,20 @@ function Attempt({ data, onDone }: { data: TakeQuiz; onDone: (attemptId: string)
               </div>
               <span className="text-xs text-slate-500">{fmtPts(q.points)} درجة</span>
             </div>
+            {q.type === "Essay" ? (
+              <div className="space-y-1">
+                <textarea
+                  rows={6}
+                  maxLength={5000}
+                  value={texts[q.id] ?? ""}
+                  onChange={(e) => setText(q.id, e.target.value)}
+                  placeholder="اكتب إجابتك هنا"
+                  aria-label={`إجابة السؤال ${i + 1}`}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 leading-7 outline-none focus:ring-2 focus:border-indigo-600 focus:ring-indigo-600/25"
+                />
+                <p className="text-xs text-slate-500" dir="ltr">{(texts[q.id] ?? "").length} / 5000</p>
+              </div>
+            ) : (
             <div className="space-y-2">
               {q.options.map((o) => (
                 <label
@@ -131,6 +178,7 @@ function Attempt({ data, onDone }: { data: TakeQuiz; onDone: (attemptId: string)
                 </label>
               ))}
             </div>
+            )}
           </li>
         ))}
       </ol>

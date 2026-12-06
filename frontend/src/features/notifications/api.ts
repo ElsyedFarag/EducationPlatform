@@ -11,7 +11,9 @@ export type NotificationType =
   | "QuizPublished"
   | "Announcement"
   | "HonorAward"
-  | "ReviewSubmitted";
+  | "ReviewSubmitted"
+  | "QuizGraded"
+  | "QuizNeedsGrading";
 
 export type AppNotification = {
   id: string;

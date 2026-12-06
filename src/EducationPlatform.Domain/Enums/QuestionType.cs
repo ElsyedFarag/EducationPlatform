@@ -3,5 +3,6 @@ namespace EducationPlatform.Domain.Enums;
 public enum QuestionType
 {
     MultipleChoice,
-    TrueFalse
+    TrueFalse,
+    Essay          // free text, graded by the teacher
 }

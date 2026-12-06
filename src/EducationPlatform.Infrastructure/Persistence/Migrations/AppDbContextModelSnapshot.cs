@@ -1104,6 +1104,9 @@ namespace EducationPlatform.Infrastructure.Migrations
                     b.Property<bool>("IsPublished")
                         .HasColumnType("bit");
 
+                    b.Property<Guid?>("LiveClassId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("MaxAttempts")
                         .HasColumnType("int");
 
@@ -1127,11 +1130,13 @@ namespace EducationPlatform.Infrastructure.Migrations
 
                     b.HasIndex("GroupId");
 
+                    b.HasIndex("LiveClassId");
+
                     b.ToTable("Quizzes", null, t =>
                         {
                             t.HasCheckConstraint("CK_Quizzes_Attempts", "[MaxAttempts] BETWEEN 1 AND 10");
 
-                            t.HasCheckConstraint("CK_Quizzes_OneTarget", "([GroupId] IS NOT NULL AND [CourseId] IS NULL) OR ([GroupId] IS NULL AND [CourseId] IS NOT NULL)");
+                            t.HasCheckConstraint("CK_Quizzes_OneTarget", "[GroupId] IS NULL OR [CourseId] IS NULL");
                         });
                 });
 
@@ -1143,8 +1148,20 @@ namespace EducationPlatform.Infrastructure.Migrations
                     b.Property<Guid>("QuestionId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<decimal?>("AwardedPoints")
+                        .HasPrecision(6, 2)
+                        .HasColumnType("decimal(6,2)");
+
+                    b.Property<string>("Feedback")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
                     b.Property<Guid?>("SelectedOptionId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TextAnswer")
+                        .HasMaxLength(5000)
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("AttemptId", "QuestionId");
 
@@ -1173,6 +1190,9 @@ namespace EducationPlatform.Infrastructure.Migrations
                     b.Property<decimal>("MaxScore")
                         .HasPrecision(7, 2)
                         .HasColumnType("decimal(7,2)");
+
+                    b.Property<bool>("PendingReview")
+                        .HasColumnType("bit");
 
                     b.Property<Guid>("QuizId")
                         .HasColumnType("uniqueidentifier");
@@ -1267,6 +1287,21 @@ namespace EducationPlatform.Infrastructure.Migrations
                     b.HasIndex("QuizId");
 
                     b.ToTable("QuizQuestions", (string)null);
+                });
+
+            modelBuilder.Entity("EducationPlatform.Domain.Entities.QuizStudent", b =>
+                {
+                    b.Property<Guid>("QuizId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("QuizId", "StudentId");
+
+                    b.HasIndex("StudentId");
+
+                    b.ToTable("QuizStudents", (string)null);
                 });
 
             modelBuilder.Entity("EducationPlatform.Domain.Entities.RefreshToken", b =>
@@ -2151,9 +2186,16 @@ namespace EducationPlatform.Infrastructure.Migrations
                         .HasForeignKey("GroupId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("EducationPlatform.Domain.Entities.LiveClass", "LiveClass")
+                        .WithMany()
+                        .HasForeignKey("LiveClassId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Course");
 
                     b.Navigation("Group");
+
+                    b.Navigation("LiveClass");
                 });
 
             modelBuilder.Entity("EducationPlatform.Domain.Entities.QuizAnswer", b =>
@@ -2221,6 +2263,25 @@ namespace EducationPlatform.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Quiz");
+                });
+
+            modelBuilder.Entity("EducationPlatform.Domain.Entities.QuizStudent", b =>
+                {
+                    b.HasOne("EducationPlatform.Domain.Entities.Quiz", "Quiz")
+                        .WithMany("Students")
+                        .HasForeignKey("QuizId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("EducationPlatform.Domain.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Quiz");
+
+                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("EducationPlatform.Domain.Entities.RefreshToken", b =>
@@ -2403,6 +2464,8 @@ namespace EducationPlatform.Infrastructure.Migrations
                     b.Navigation("Attempts");
 
                     b.Navigation("Questions");
+
+                    b.Navigation("Students");
                 });
 
             modelBuilder.Entity("EducationPlatform.Domain.Entities.QuizAttempt", b =>

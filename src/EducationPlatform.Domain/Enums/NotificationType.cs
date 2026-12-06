@@ -12,5 +12,7 @@ public enum NotificationType
     QuizPublished,
     Announcement,
     HonorAward,
-    ReviewSubmitted
+    ReviewSubmitted,
+    QuizGraded,
+    QuizNeedsGrading
 }

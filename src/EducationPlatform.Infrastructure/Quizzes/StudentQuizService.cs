@@ -1,4 +1,5 @@
 using EducationPlatform.Application.Common;
+using EducationPlatform.Application.Notifications;
 using EducationPlatform.Application.Quizzes;
 using EducationPlatform.Domain.Entities;
 using EducationPlatform.Domain.Enums;
@@ -11,13 +12,15 @@ public class StudentQuizService : IStudentQuizService
 {
     private static readonly TimeSpan Grace = TimeSpan.FromSeconds(60);
     private const string NotFoundMessage = "الاختبار غير موجود أو غير متاح لك";
+    private const int MaxEssayLength = 5000;
 
     private readonly AppDbContext _db;
     private readonly TimeProvider _clock;
+    private readonly INotifier _notify;
 
-    public StudentQuizService(AppDbContext db, TimeProvider clock)
+    public StudentQuizService(AppDbContext db, TimeProvider clock, INotifier notify)
     {
-        _db = db; _clock = clock;
+        _db = db; _clock = clock; _notify = notify;
     }
 
     public async Task<ServiceResult<IReadOnlyList<StudentQuizListItemDto>>> ListAsync(Guid userId, CancellationToken ct = default)
@@ -30,7 +33,9 @@ public class StudentQuizService : IStudentQuizService
             .Select(q => new
             {
                 q.Id, q.Title, q.OpensAt, q.ClosesAt, q.TimeLimitMinutes, q.MaxAttempts,
-                Label = q.Group != null ? q.Group.Subject.Name : q.Course!.Title,
+                Label = q.Group != null ? q.Group.Subject.Name
+                    : q.Course != null ? q.Course.Title
+                    : q.LiveClass != null ? q.LiveClass.Subject.Name : null,
                 Points = q.Questions.Select(x => (decimal?)x.Points).Sum() ?? 0m
             })
             .ToListAsync(ct);
@@ -38,7 +43,7 @@ public class StudentQuizService : IStudentQuizService
         var ids = quizzes.Select(q => q.Id).ToList();
         var attempts = await _db.Set<QuizAttempt>().AsNoTracking()
             .Where(a => a.StudentId == sid && ids.Contains(a.QuizId))
-            .Select(a => new { a.QuizId, a.SubmittedAt, a.Score })
+            .Select(a => new { a.QuizId, a.SubmittedAt, a.Score, a.PendingReview })
             .ToListAsync(ct);
 
         var now = _clock.GetUtcNow();
@@ -48,7 +53,7 @@ public class StudentQuizService : IStudentQuizService
             var submitted = mine.Where(a => a.SubmittedAt != null).ToList();
             var state = StateOf(q.OpensAt, q.ClosesAt, q.MaxAttempts, mine.Count, mine.Any(a => a.SubmittedAt == null), now);
             return new StudentQuizListItemDto(q.Id, q.Title, q.Label, q.OpensAt, q.ClosesAt, q.TimeLimitMinutes, q.MaxAttempts,
-                mine.Count, submitted.Count == 0 ? null : submitted.Max(a => a.Score), q.Points, state);
+                mine.Count, submitted.Max(a => a.Score), q.Points, state, submitted.Any(a => a.PendingReview));
         }).ToList();
         return ServiceResult<IReadOnlyList<StudentQuizListItemDto>>.Ok(list);
     }
@@ -63,7 +68,9 @@ public class StudentQuizService : IStudentQuizService
             .Select(x => new
             {
                 x.Id, x.Title, x.Description, x.OpensAt, x.ClosesAt, x.TimeLimitMinutes, x.MaxAttempts, x.ShowAnswers,
-                Label = x.Group != null ? x.Group.Subject.Name : x.Course!.Title,
+                Label = x.Group != null ? x.Group.Subject.Name
+                    : x.Course != null ? x.Course.Title
+                    : x.LiveClass != null ? x.LiveClass.Subject.Name : null,
                 Points = x.Questions.Select(y => (decimal?)y.Points).Sum() ?? 0m
             })
             .FirstOrDefaultAsync(ct);
@@ -78,7 +85,7 @@ public class StudentQuizService : IStudentQuizService
             q.Id, q.Title, q.Description, q.Label, q.OpensAt, q.ClosesAt, q.TimeLimitMinutes, q.MaxAttempts, q.Points, q.ShowAnswers,
             state, running?.Id,
             mine.Where(a => a.SubmittedAt != null)
-                .Select(a => new AttemptSummaryDto(a.Id, a.AttemptNumber, a.SubmittedAt, a.Score, a.MaxScore, a.TimedOut)).ToList()));
+                .Select(a => new AttemptSummaryDto(a.Id, a.AttemptNumber, a.SubmittedAt, a.Score, a.MaxScore, a.TimedOut, a.PendingReview)).ToList()));
     }
 
     public async Task<ServiceResult<TakeQuizDto>> StartAsync(Guid userId, Guid quizId, CancellationToken ct = default)
@@ -153,32 +160,45 @@ public class StudentQuizService : IStudentQuizService
         }
 
         var byId = quiz.Questions.ToDictionary(x => x.Id);
-        var chosen = new Dictionary<Guid, Guid?>();
+        var chosen = new Dictionary<Guid, (Guid? OptionId, string? Text)>();
         foreach (var a in req.Answers ?? new List<SubmitAnswerRequest>())
         {
             if (!byId.TryGetValue(a.QuestionId, out var question))
                 return ServiceResult<AttemptResultDto>.Fail(ErrorCodes.ValidationFailed, "إجابة لسؤال لا ينتمي لهذا الاختبار");
+            if (question.Type == QuestionType.Essay)
+            {
+                var text = a.Text?.Trim();
+                if (text is { Length: > MaxEssayLength })
+                    return ServiceResult<AttemptResultDto>.Fail(ErrorCodes.ValidationFailed, $"الإجابة المقالية حدها {MaxEssayLength} حرف");
+                chosen[a.QuestionId] = (null, string.IsNullOrEmpty(text) ? null : text);
+                continue;
+            }
             if (a.OptionId is not null && question.Options.All(o => o.Id != a.OptionId))
                 return ServiceResult<AttemptResultDto>.Fail(ErrorCodes.ValidationFailed, "اختيار غير صحيح لأحد الأسئلة");
-            chosen[a.QuestionId] = a.OptionId;
+            chosen[a.QuestionId] = (a.OptionId, null);
         }
 
-        decimal score = 0;
-        foreach (var (qid, optId) in chosen)
+        foreach (var (qid, (optId, text)) in chosen)
         {
-            if (optId is null) continue;
-            var q = byId[qid];
-            if (q.Options.Any(o => o.Id == optId && o.IsCorrect)) score += q.Points;
-            attempt.Answers.Add(new QuizAnswer { AttemptId = attempt.Id, QuestionId = qid, SelectedOptionId = optId });
+            if (optId is null && text is null) continue;
+            attempt.Answers.Add(new QuizAnswer { AttemptId = attempt.Id, QuestionId = qid, SelectedOptionId = optId, TextAnswer = text });
         }
 
         attempt.SubmittedAt = now;
-        attempt.Score = score;
+        QuizReview.Score(attempt, quiz.Questions);
         _db.AuditLogs.Add(new AuditLog
         {
-            ActorUserId = userId, Action = "Quiz.Submit", EntityType = "Quiz", EntityId = attempt.QuizId.ToString(), Details = $"{score}/{attempt.MaxScore}"
+            ActorUserId = userId, Action = "Quiz.Submit", EntityType = "Quiz", EntityId = attempt.QuizId.ToString(),
+            Details = attempt.PendingReview ? "pending review" : $"{attempt.Score}/{attempt.MaxScore}"
         });
         await _db.SaveChangesAsync(ct);
+
+        if (attempt.PendingReview)
+        {
+            var name = await _db.Students.Where(s => s.Id == sid).Select(s => s.FullName).FirstAsync(ct);
+            await _notify.NotifyTeacherAsync(NotificationType.QuizNeedsGrading, $"إجابات مقالية بانتظار التصحيح: {quiz.Title}",
+                name, $"/admin/quizzes/{quiz.Id}", ct);
+        }
         return ServiceResult<AttemptResultDto>.Ok(QuizReview.Build(attempt, quiz.Questions, quiz.ShowAnswers));
     }
 
@@ -236,7 +256,8 @@ public class StudentQuizService : IStudentQuizService
     private Task<Guid?> StudentIdAsync(Guid userId, CancellationToken ct) =>
         _db.Students.AsNoTracking().Where(s => s.UserId == userId).Select(s => (Guid?)s.Id).FirstOrDefaultAsync(ct);
 
-    /// Published quizzes for the student's groups, or for published courses the student is enrolled in.
+    /// Published quizzes for the student's groups, for published courses the student is enrolled in, or aimed at
+    /// the student by name.
     private async Task<IQueryable<Quiz>> AccessibleAsync(Guid studentId, CancellationToken ct)
     {
         var groupIds = await _db.Set<GroupStudent>().AsNoTracking()
@@ -246,6 +267,7 @@ public class StudentQuizService : IStudentQuizService
 
         return _db.Set<Quiz>().AsNoTracking().Where(q => q.IsPublished && (
             (q.GroupId != null && groupIds.Contains(q.GroupId.Value)) ||
-            (q.CourseId != null && courseIds.Contains(q.CourseId.Value))));
+            (q.CourseId != null && courseIds.Contains(q.CourseId.Value)) ||
+            (q.GroupId == null && q.CourseId == null && q.Students.Any(s => s.StudentId == studentId))));
     }
 }

@@ -55,4 +55,8 @@ public class QuizzesController : ResultControllerBase
     [HttpGet("{id:guid}/students/{studentId:guid}/attempts")]
     public async Task<IActionResult> StudentAttempts(Guid id, Guid studentId, CancellationToken ct) =>
         Respond(await _svc.StudentAttemptsAsync(id, studentId, ct));
+
+    [HttpPost("attempts/{attemptId:guid}/grade")]
+    public async Task<IActionResult> GradeAttempt(Guid attemptId, GradeAttemptRequest req, CancellationToken ct) =>
+        Respond(await _svc.GradeAttemptAsync(attemptId, req, CurrentUserId, ct));
 }

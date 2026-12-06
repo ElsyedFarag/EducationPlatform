@@ -33,10 +33,17 @@ export function QuizResultPage() {
 
       <section className="card space-y-2 p-6 text-center">
         <h2 className="text-lg font-bold">نتيجة المحاولة {r.attemptNumber}</h2>
-        <div className="text-4xl font-bold text-indigo-700" dir="ltr">
-          {r.score === null ? "—" : fmtPts(r.score)} / {fmtPts(r.maxScore)}
-        </div>
+        {r.pendingReview ? (
+          <div className="text-2xl font-bold text-amber-700">بانتظار تصحيح المدرس</div>
+        ) : (
+          <div className="text-4xl font-bold text-indigo-700" dir="ltr">
+            {r.score === null ? "—" : fmtPts(r.score)} / {fmtPts(r.maxScore)}
+          </div>
+        )}
         {pct !== null && <div className="text-slate-500" dir="ltr">{pct}%</div>}
+        {r.pendingReview && (
+          <p className="text-sm text-slate-600">في الاختبار أسئلة مقالية يصحّحها المدرس، وستظهر درجتك ويصلك إشعار عند الانتهاء.</p>
+        )}
         {r.submittedAt && <p className="text-xs text-slate-500">سُلِّمت: {formatClassTime(r.submittedAt)}</p>}
       </section>
 
@@ -45,6 +52,9 @@ export function QuizResultPage() {
       {r.items ? (
         <section className="space-y-3">
           <h3 className="text-lg font-bold">مراجعة الإجابات</h3>
+          {r.items.some((it) => it.type !== "Essay") || r.items.length === 0 ? null : (
+            <p className="text-sm text-slate-500">تظهر هنا إجاباتك المقالية وملاحظات المدرس عليها.</p>
+          )}
           <ReviewList items={r.items} />
         </section>
       ) : (

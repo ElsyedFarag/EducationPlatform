@@ -176,6 +176,16 @@ export function LiveClassDetailPage() {
             <Button variant="ghost" onClick={() => setEditing(true)}>
               تعديل
             </Button>
+            {!cancelled && (
+              <Button
+                variant="ghost"
+                disabled={c.participants.length === 0}
+                title={c.participants.length === 0 ? "أضف مشاركين للحصة أولاً" : undefined}
+                onClick={() => navigate(`/admin/quizzes?liveClassId=${c.id}`)}
+              >
+                اختبار بعد الحصة
+              </Button>
+            )}
             <Button
               variant="danger"
               disabled={del.isPending}

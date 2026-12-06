@@ -10,8 +10,8 @@ public class QuizConfiguration : IEntityTypeConfiguration<Quiz>
     {
         b.ToTable("Quizzes", t =>
         {
-            t.HasCheckConstraint("CK_Quizzes_OneTarget",
-                "([GroupId] IS NOT NULL AND [CourseId] IS NULL) OR ([GroupId] IS NULL AND [CourseId] IS NOT NULL)");
+            // A group, a course, or neither (= hand-picked students in QuizStudents).
+            t.HasCheckConstraint("CK_Quizzes_OneTarget", "[GroupId] IS NULL OR [CourseId] IS NULL");
             t.HasCheckConstraint("CK_Quizzes_Attempts", "[MaxAttempts] BETWEEN 1 AND 10");
         });
         b.Property(x => x.Title).HasMaxLength(200).IsRequired();
@@ -20,6 +20,21 @@ public class QuizConfiguration : IEntityTypeConfiguration<Quiz>
         b.HasIndex(x => x.CourseId);
         b.HasOne(x => x.Group).WithMany().HasForeignKey(x => x.GroupId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Course).WithMany().HasForeignKey(x => x.CourseId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => x.LiveClassId);
+        // Deleting the class keeps the quiz, just unlinked.
+        b.HasOne(x => x.LiveClass).WithMany().HasForeignKey(x => x.LiveClassId).OnDelete(DeleteBehavior.SetNull);
+    }
+}
+
+public class QuizStudentConfiguration : IEntityTypeConfiguration<QuizStudent>
+{
+    public void Configure(EntityTypeBuilder<QuizStudent> b)
+    {
+        b.ToTable("QuizStudents");
+        b.HasKey(x => new { x.QuizId, x.StudentId });
+        b.HasIndex(x => x.StudentId);
+        b.HasOne(x => x.Quiz).WithMany(q => q.Students).HasForeignKey(x => x.QuizId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
@@ -67,6 +82,9 @@ public class QuizAnswerConfiguration : IEntityTypeConfiguration<QuizAnswer>
     {
         b.ToTable("QuizAnswers");
         b.HasKey(x => new { x.AttemptId, x.QuestionId });
+        b.Property(x => x.TextAnswer).HasMaxLength(5000);
+        b.Property(x => x.AwardedPoints).HasPrecision(6, 2);
+        b.Property(x => x.Feedback).HasMaxLength(2000);
         b.HasOne(x => x.Attempt).WithMany(a => a.Answers).HasForeignKey(x => x.AttemptId).OnDelete(DeleteBehavior.Cascade);
         // NoAction on the other two avoids multiple cascade paths in SQL Server.
         b.HasOne(x => x.Question).WithMany().HasForeignKey(x => x.QuestionId).OnDelete(DeleteBehavior.Restrict);

@@ -71,7 +71,7 @@ export function PickFromBankDialog({ quizId, onClose }: { quizId: string; onClos
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold">{q.text}</span>
                     <span className="text-xs text-slate-500">
-                      {q.subjectName ?? "بدون مادة"} · {q.points} درجة · {q.type === "TrueFalse" ? "صح/خطأ" : `${q.options.length} اختيارات`}
+                      {q.subjectName ?? "بدون مادة"} · {q.points} درجة · {q.type === "TrueFalse" ? "صح/خطأ" : q.type === "Essay" ? "مقالي" : `${q.options.length} اختيارات`}
                     </span>
                   </span>
                 </label>

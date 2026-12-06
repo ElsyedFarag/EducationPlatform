@@ -17,4 +17,6 @@ public interface IQuizService
     Task<ServiceResult<QuizDetailDto>> DeleteQuestionAsync(Guid questionId, Guid actorId, CancellationToken ct = default);
 
     Task<ServiceResult<IReadOnlyList<AttemptResultDto>>> StudentAttemptsAsync(Guid quizId, Guid studentId, CancellationToken ct = default);
+    /// Grades (or re-grades) the essay answers of a submitted attempt; the score is final once every essay is graded.
+    Task<ServiceResult<AttemptResultDto>> GradeAttemptAsync(Guid attemptId, GradeAttemptRequest req, Guid actorId, CancellationToken ct = default);
 }

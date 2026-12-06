@@ -97,7 +97,7 @@ public class QuestionBankService : IQuestionBankService
         q.Points = Math.Round(r.Points, 2);
         q.SubjectId = r.SubjectId;
         var i = 0;
-        foreach (var o in r.Options)
+        foreach (var o in r.Options ?? new List<OptionRequest>())
             q.Options.Add(new BankOption { Text = o.Text.Trim(), IsCorrect = o.IsCorrect, SortOrder = ++i });
     }
 
